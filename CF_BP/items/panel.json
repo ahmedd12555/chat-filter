@@ -1,0 +1,15 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:item": {
+    "description": {
+      "identifier": "cf:panel",
+      "menu_category": { "category": "items" }
+    },
+    "components": {
+      "minecraft:icon": "cf_panel",
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": true,
+      "cf:open_panel": {}
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Chat Filter - Beta",
+    "description": "Blocks banned words, warns and mutes, all from an in-game panel. Works with Arabic and English. Still in Beta. Needs Beta APIs, 1.26.70+. Made by AhmedD12555",
+    "uuid": "0cd6aa90-3dc4-41be-9054-ecc35ea9ed85",
+    "version": [
+      3,
+      4,
+      1
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      70
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "d4036b01-586d-4695-bc36-0f5264823e6e",
+      "version": [
+        3,
+        4,
+        1
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "6fc1b526-1e4c-4368-8c18-fe52ff465c9c",
+      "version": [
+        3,
+        4,
+        1
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "beta"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "beta"
+    }
+  ]
+}

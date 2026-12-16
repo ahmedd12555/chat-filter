@@ -3,7 +3,7 @@ import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 
 /* ============ constants ============ */
 
-const CF_VERSION = "3.4.1";
+const CF_VERSION = "3.5.0";
 const ITEM_ID = "cf:panel";
 const COMPONENT_ID = "cf:open_panel";
 
@@ -93,6 +93,7 @@ const PERMS = [
   { key: "clear", g: "chat", en: "clear list", ar: "تفريغ القائمة" },
   { key: "wipe", g: "chat", en: "wipe player data", ar: "مسح بيانات لاعب" },
   { key: "clearwarn", g: "chat", en: "clear warnings", ar: "تصفير التحذيرات" },
+  { key: "wordwarn", g: "chat", en: "per word warning count", ar: "عدد التحذيرات لكل كلمة" },
   { key: "wl", g: "chat", en: "white list", ar: "القائمة البيضاء" },
   { key: "sfilter", g: "set", en: "filter on/off", ar: "الفلتر تشغيل/إيقاف" },
   { key: "swarn", g: "set", en: "warnings before mute", ar: "التحذيرات قبل الكتم" },
@@ -103,7 +104,7 @@ const PERMS = [
 ];
 
 const DEF_PERMS = {
-  mute: true, unmute: true, add: false, remove: false, clear: false, wipe: false, clearwarn: false, wl: false,
+  mute: true, unmute: true, add: false, remove: false, clear: false, wipe: false, clearwarn: false, wordwarn: false, wl: false,
   sfilter: false, swarn: false, sdur: false, sexempt: false, swarntext: false, smutetext: false
 };
 
@@ -260,6 +261,23 @@ const S = {
   setMuteText: ["Mute text", "نص الكتم"],
   setBulk: ["Bulk add words", "إضافة كلمات بالجملة"],
   setNotify: ["Notify me: {v}", "تنبيهي: {v}"],
+  setGroupNotify: ["Group notifications: {v}", "تجميع التنبيهات: {v}"],
+  setGroupNotifyTitle: ["Grouped notifications", "تنبيهات مجمّعة"],
+  dGroupNotify: ["One line per burst instead of one line per message.\n\nWhile this is on, the alerts you get for blocked messages are collected for five seconds, then sent as one line with how many messages were blocked and who sent them. Nothing is lost from the log, and the filter keeps blocking and muting as usual.\n\nTurning this on turns \"Notify me\" on. Turning \"Notify me\" off turns this off too.", "سطر واحد لكل دفعة بدل سطر لكل رسالة.\n\nطول ما المفتاح ده شغال، تنبيهات الرسائل المحجوبة بتتجمع خمس ثواني وبعدين تتبعت في سطر واحد فيه عدد الرسائل المحجوبة ومين بعتها. مفيش حاجة بتضيع من السجل، والفلتر بيفضل يحجب ويكتم زي ما هو.\n\nتشغيل المفتاح ده بيشغّل «تنبيهي». وإطفاء «تنبيهي» بيطفّيه معاه."],
+  bGroupOn: ["Turn grouping on", "شغّل التجميع"],
+  bGroupOff: ["Turn grouping off", "قفّل التجميع"],
+  gNotif: ["\u00a77[Chat Filter] \u00a7f{n} blocked\u00a77 - {who} - last word: ({w})", "\u00a77[فلتر الشات] \u00a7f{n} محجوبة\u00a77 - {who} - آخر كلمة: ({w})"],
+  setWordWarn: ["Mutes at: {v}", "بيكتم عند: {v}"],
+  setWordWarnTitle: ["Warnings before mute", "التحذيرات قبل الكتم"],
+  wordWarnBody: ["{w}\n\nThis is the player's total warnings at which this word mutes them. Zero mutes on the first hit, with no warning line.", "{w}\n\nده مجموع تحذيرات اللاعب اللي عنده الكلمة دي بتكتمه. والصفر معناه كتم من أول مرة من غير رسالة تحذير."],
+  wordWarnDefault: ["Default (world setting)", "افتراضي (إعداد المود)"],
+  wordWarnInstant: ["Instant mute", "كتم فوري"],
+  wordWarnRange: ["Type a whole number from 0 to {max}. Zero mutes at once.", "اكتب رقم من 0 لـ {max}. والصفر معناه كتم فوري."],
+  bWordWarnReset: ["Reset word warning counts", "رجّع الكلمات المخصصة لافتراضي"],
+  wwResetBody: ["{n} word(s) have their own number. They go back to the world setting. The warnings players already have are not touched.", "{n} كلمة لها رقم خاص. هترجع لإعداد المود. وتحذيرات اللاعبين زي ما هي."],
+  wwResetNone: ["§cNo word has its own warning count right now.", "§cمفيش كلمة لها عدد تحذيرات خاص دلوقتي."],
+  wwResetDone: ["§aReset {n} word(s) to the world setting.", "§7رجعت {n} كلمة لإعداد المود."],
+  wwResetMoved: ["§eThe list changed while the confirmation was open. Nothing was reset; here is the new count.", "§eالقايمة اتغيرت والشاشة مفتوحة. مفيش حاجة اتغيرت؛ ده العدد الجديد."],
   on: ["ON", "مفعّل"],
   off: ["OFF", "متوقف"],
   rDay: ["1 day", "يوم"],
@@ -362,11 +380,11 @@ S.t10 = ["Chat commands", "أوامر الدردشة"];
 S.t11 = ["Troubleshooting", "حل المشكلات"];
 S.h1 = ["§7This add-on provides a chat management panel inside the game. It blocks disallowed words, warns the player who writes them, mutes that player when it repeats, and gives each moderator only the permissions the owner chooses.\n\n§6§lOpening the panel:\n§71. Take the item named §bChat Filter§7 from the Creative inventory.\n2. Hold it in your hand and tap the screen.\n3. The panel appears, showing your role, the number of blocked words, the messages blocked today and the build number.\n\n§6§lIf the panel does not appear:\n§7The message §4\"No role\"§7 means that you are neither the owner nor a moderator. The owner grants the role from the §bAdmin List§7.\n\n§6§lSelecting several items at once:\n§7Five lists carry a §bSelect§7 button: words, moderators, muted players, the white list and player data. It opens a switch beside every name; tick what you want and press §bSubmit§7. Closing the form without submitting changes nothing.\n\n§6§lWhat the add-on stores:\n§7Words, moderators, mutes, the white list, settings and the log. All of it is saved inside the world and survives closing the game.\n\n§6§lPermissions:\n§7The owner always holds every permission, a moderator holds only what was granted, and an ordinary player cannot open the panel.", "§7توفر هذه الإضافة لوحة إدارة للدردشة داخل اللعبة: تحجب الكلمات غير المناسبة، وتنبّه من يكتبها، ثم تكتمه عند تكرارها، وتمنح كل مشرف الصلاحيات التي يحددها المالك.\n\n§6§lطريقة الفتح:\n§7١. خُذ الأداة المسماة §bChat Filter§7 من قائمة الإبداع.\n٢. ضعها في يدك ثم اضغط على الشاشة.\n٣. تظهر اللوحة، وفي أعلاها رتبتك، وعدد الكلمات المحجوبة، وعدد الرسائل المحجوبة اليوم، ورقم الإصدار.\n\n§6§lإذا لم تظهر اللوحة:\n§7تعني رسالة §4«لا تحمل رتبة»§7 أنك لست مالكًا ولا مشرفًا، ويمنحك المالك الرتبة من قائمة §bالمشرفين§7.\n\n§6§lتحديد عدة عناصر مرة واحدة:\n§7تحتوي خمس قوائم على زر §b«تحديد»§7: الكلمات، والمشرفون، والمكتومون، والقائمة البيضاء، وبيانات اللاعبين. يفتح الزر مفتاحًا بجانب كل اسم؛ حدد ما تريده ثم اضغط §b«تنفيذ»§7. وإغلاق النموذج دون تنفيذ لا يغيّر شيئًا.\n\n§6§lما تحفظه الإضافة:\n§7الكلمات، والمشرفون، والكتم، والقائمة البيضاء، والإعدادات، والسجل. يُحفظ كل ذلك داخل العالم ويبقى بعد إغلاق اللعبة.\n\n§6§lالصلاحيات:\n§7المالك يملك كل الصلاحيات دائمًا، والمشرف يملك ما مُنح له فقط، واللاعب العادي لا يستطيع فتح اللوحة."];
 S.h2 = ["§7Every player who holds a moderator role, by name.\n\n§6§lViewing permissions:\n§7Tap a name to open its screen, which shows the number of permissions and a button to list them one by one.\n\n§6§lAdding a moderator:\n§7Press §b+ Add moderator§7 at the bottom, then type the player's name or pick an online player. The role is granted immediately if the player is online; otherwise it applies the first time that player joins.\n\n§6§lRemoving a moderator:\n§7Open the name and choose §bRemove moderator§7. The role and the permissions are withdrawn, and the log is kept.\n\n§6§lRemoving several moderators at once:\n§7The §bSelect§7 button opens a form with a switch beside every moderator. Tick them and press §bSubmit§7: a screen then shows how many you chose and who they are, and asks before the role is withdrawn.\n\n§6§lSearch:\n§7The §bSearch§7 button filters the list by name while you type, and §bClear search§7 restores it.\n\n§6§lAdding an owner:\n§7The §b+ Add owner§7 button at the bottom appears to the owner only. It grants the owner tag, after which that player has the same power as you: adding moderators, editing their permissions and removing them. If the player is offline, the tag applies the first time they join.\n\n§4Warning:§7 an owner can never be muted or restricted, so add only someone you trust. Any player carrying the owner tag counts as an owner, even if the tag was granted by a command inside the game.\n\n§6§lEditing permissions:\n§7From the moderator's screen choose §bEdit permissions§7, turn each permission on or off, then press §bSave§7. The change applies at once.\n\n§6§lImportant notes:\n§7- Only the owner adds, removes and edits moderators.\n- A moderator cannot mute the owner or another moderator.\n- The owner can never be muted or restricted.", "§7تعرض هذه الشاشة كل من يحمل رتبة مشرف، مع اسم كل واحد منهم.\n\n§6§lعرض الصلاحيات:\n§7اضغط على اسم المشرف لتفتح شاشته، وفيها عدد صلاحياته، وزر §b«عرض الصلاحيات»§7 لتفصيلها واحدة واحدة.\n\n§6§lإضافة مشرف:\n§7اضغط زر §b«+ إضافة مشرف»§7 في أسفل القائمة، ثم اكتب اسم اللاعب أو اختره من المتصلين. تُمنح له الرتبة فورًا إن كان متصلًا، وإن كان غير متصل فتُطبَّق أول مرة يدخل فيها.\n\n§6§lإزالة مشرف:\n§7افتح اسم المشرف ثم اختر §b«إزالة المشرف»§7. تُسحب منه الرتبة والصلاحيات، ويبقى سجله محفوظًا.\n\n§6§lإزالة عدة مشرفين مرة واحدة:\n§7يفتح زر §b«تحديد»§7 نموذجًا فيه مفتاح بجانب كل مشرف. حدد من تريد ثم اضغط §b«تنفيذ»§7، فتظهر شاشة تعرض عدد من اخترتهم وأسماءهم، وتسألك قبل سحب الرتبة.\n\n§6§lالبحث:\n§7يفلتر زر §b«بحث»§7 القائمة بالاسم أثناء الكتابة، ويعيدها زر §b«مسح البحث»§7 كما كانت.\n\n§6§lإضافة أونر:\n§7أسفل القائمة زر §b«+ إضافة أونر»§7 لا يظهر إلا للمالك. يمنح اللاعب تاج المالك، فيصبح مثل المالك في كل شيء: يضيف المشرفين ويعدل صلاحياتهم ويحذفهم. وإن أضفته وهو غير متصل، يُطبَّق التاج أول ما يدخل العالم.\n\n§4تنبيه:§7 لا يمكن كتم الأونر ولا تقييده، فأضف فقط من تثق به. وكل لاعب يحمل تاج owner يُعد أونرًا حتى لو مُنح التاج بأمر داخل اللعبة.\n\n§6§lتعديل الصلاحيات:\n§7من شاشة المشرف اختر §b«تعديل الصلاحيات»§7، ثم فعّل أو أطفئ كل صلاحية على حدة، ثم اضغط §b«حفظ»§7. يسري التعديل فورًا.\n\n§6§lملاحظات مهمة:\n§7- المالك وحده يضيف المشرفين ويحذفهم ويعدل صلاحياتهم.\n- لا يستطيع المشرف كتم المالك ولا كتم مشرف آخر.\n- لا يمكن كتم المالك أو تقييده بأي حال."];
-S.h3 = ["§7Every word the filter blocks, with the number of words and the number of messages blocked today.\n\n§6§lUsing the list:\n§7- Tap any word to open its options.\n- §bPartial match§7: when on, the word is caught even inside a longer word; when off, only as a standalone word.\n- §bRemove word§7 deletes it from the list for good.\n- The add button takes one word, and a duplicate is never added twice.\n- §bBulk add§7, from Settings, takes several words at once, separated by commas or new lines.\n- §bTest a message§7 lets you type a sentence and see which word would be caught before you post it.\n- §bCopy all words§7 opens a screen holding every word on one line separated by commas, in a field you can select and copy. It shows §aa hundred words§7 at a time; next moves on, and the last screen carries back.\n- §bSearch§7 filters the list while you type, and §bClear search§7 restores it.\n- §bSelect§7 opens a form with a switch beside every word, so several words can be removed at once; it follows the search, so search first to narrow it. After you submit, a screen shows how many words you chose and which ones, and asks before they are removed.\n- §bApply matching to all§7 turns partial matching on or off for every word at once.\n- §bClear all§7 deletes the whole list and cannot be undone.\n\n§6§lHow the filter works:\n§7It cleans the message of diacritics, tatweel, symbols and extra spaces, then compares it with the blocked words. It also catches a word written with gaps between its letters, such as §bk e l b§7. On a match the message is removed before anyone sees it, the block is logged, and the sender is warned.", "§7تعرض هذه الشاشة كل كلمة يحجبها الفلتر، مع عدد الكلمات وعدد الرسائل المحجوبة اليوم.\n\n§6§lالاستخدام:\n§7- اضغط على أي كلمة لتفتح خياراتها.\n- §b«المطابقة الجزئية»§7: عند تشغيلها تُكتشف الكلمة حتى لو كانت داخل كلمة أطول، وعند إيقافها لا تُكتشف إلا إذا جاءت كلمة مستقلة.\n- §b«حذف الكلمة»§7: يزيلها من القائمة نهائيًا.\n- زر الإضافة يأخذ كلمة واحدة، ولا تُضاف الكلمة المكررة مرتين.\n- §b«الإضافة بالجملة»§7 من الإعدادات: تضيف عدة كلمات في وقت واحد، تفصل بينها بفاصلة أو بسطر جديد.\n- §b«تجربة رسالة»§7: تكتب جملة لترى أي كلمة ستُكتشف فيها قبل أن تنشرها.\n- §b«نسخ كل الكلمات»§7: يفتح شاشة فيها كل الكلمات في سطر واحد تفصل بينها فواصل، داخل خانة تستطيع تحديد ما فيها ونسخه. وتعرض §aمئة كلمة§7 في المرة، وزر التالي ينقلك إلى ما بعدها، والشاشة الأخيرة فيها زر الرجوع.\n- §b«بحث»§7: يفلتر القائمة أثناء الكتابة، و§b«مسح البحث»§7 يعيدها كما كانت.\n- §b«تحديد»§7: يفتح نموذجًا فيه مفتاح بجانب كل كلمة، فتُحذف عدة كلمات مرة واحدة، ويتبع البحث، فابحث أولًا إن أردت حصرها. وبعد التنفيذ تظهر شاشة تعرض عدد الكلمات التي اخترتها وأيها، وتسألك قبل حذفها.\n- §b«تطبيق المطابقة على الكل»§7: يشغل المطابقة الجزئية أو يوقفها لكل الكلمات مرة واحدة.\n- §b«تفريغ الكل»§7: يحذف القائمة كلها، ولا يمكن التراجع عنه.\n\n§6§lكيف يعمل الفلتر:\n§7ينظف الرسالة من التشكيل والتطويل والرموز والمسافات الزائدة، ثم يقارنها بالكلمات المحجوبة. ويكتشف الكلمة أيضًا إذا كُتبت بحروف متفرقة مثل §bك ل ب§7. وعند الاكتشاف تُحذف الرسالة قبل أن يراها أحد، ويُسجَّل الحجب، ويُنَبَّه صاحبها."];
+S.h3 = ["§7Every word the filter blocks, with the number of words and the number of messages blocked today.\n\n§6§lUsing the list:\n§7- Tap any word to open its options: its number, partial matching, and removing it.\n- §bMutes at: N§7 is the total of warnings at which that word mutes the player. §bDefault (world setting)§7 follows the warning count in Settings, and §bInstant mute§7 mutes on the first message. Zero mutes at once, sends no warning, and never tells the player which word it was.\n- §bPartial match§7: when on, the word is caught even inside a longer word; when off, only as a standalone word.\n- §bRemove word§7 deletes it from the list for good.\n- The add button takes one word, and a duplicate is never added twice.\n- §bBulk add§7, from Settings, takes several words at once, separated by commas or new lines.\n- §bTest a message§7 lets you type a sentence and see which word would be caught before you post it.\n- §bCopy all words§7 opens a screen holding every word on one line separated by commas, in a field you can select and copy. It shows §aa hundred words§7 at a time; next moves on, and the last screen carries back.\n- §bSearch§7 filters the list while you type, and §bClear search§7 restores it.\n- §bSelect§7 opens a form with a switch beside every word, so several words can be removed at once; it follows the search, so search first to narrow it. After you submit, a screen shows how many words you chose and which ones, and asks before they are removed.\n- §bApply matching to all§7 turns partial matching on or off for every word at once.\n- §bClear all§7 deletes the whole list and cannot be undone.\n\n§6§lHow the filter works:\n§7It cleans the message of diacritics, tatweel, symbols and extra spaces, then compares it with the blocked words. It also catches a word written with gaps between its letters, such as §bk e l b§7. On a match the message is removed before anyone sees it, the block is logged, and the sender is warned.\n\n§6§lA message with several blocked words:\n§7The filter looks at every blocked word in it and acts on the lowest number among them; when two are equal, the first word in the message decides. The message adds §aone§7 warning however many words it held, and a word set to zero mutes at once.", "§7تعرض هذه الشاشة كل كلمة يحجبها الفلتر، مع عدد الكلمات وعدد الرسائل المحجوبة اليوم.\n\n§6§lالاستخدام:\n§7- اضغط على أي كلمة لتفتح خياراتها: رقمها، والمطابقة الجزئية، وحذفها.\n- رقم الكلمة هو عدد التحذيرات الذي إذا بلغه اللاعب كُتم بسببها، ويظهر في خيارات الكلمة. ويمكن تركه على §b«افتراضي»§7 فيتبع عدد التحذيرات المحدد في الإعدادات، أو ضبطه على §b«كتم فوري»§7 فيكتم من أول رسالة. والصفر يكتم فورًا، ولا يُرسل تحذيرًا، ولا يبيّن للاعب الكلمة التي كُتم بسببها.\n- §b«المطابقة الجزئية»§7: عند تشغيلها تُكتشف الكلمة حتى لو كانت داخل كلمة أطول، وعند إيقافها لا تُكتشف إلا إذا جاءت كلمة مستقلة.\n- §b«حذف الكلمة»§7: يزيلها من القائمة نهائيًا.\n- زر الإضافة يأخذ كلمة واحدة، ولا تُضاف الكلمة المكررة مرتين.\n- §b«الإضافة بالجملة»§7 من الإعدادات: تضيف عدة كلمات في وقت واحد، تفصل بينها بفاصلة أو بسطر جديد.\n- §b«تجربة رسالة»§7: تكتب جملة لترى أي كلمة ستُكتشف فيها قبل أن تنشرها.\n- §b«نسخ كل الكلمات»§7: يفتح شاشة فيها كل الكلمات في سطر واحد تفصل بينها فواصل، داخل خانة تستطيع تحديد ما فيها ونسخه. وتعرض §aمئة كلمة§7 في المرة، وزر التالي ينقلك إلى ما بعدها، والشاشة الأخيرة فيها زر الرجوع.\n- §b«بحث»§7: يفلتر القائمة أثناء الكتابة، و§b«مسح البحث»§7 يعيدها كما كانت.\n- §b«تحديد»§7: يفتح نموذجًا فيه مفتاح بجانب كل كلمة، فتُحذف عدة كلمات مرة واحدة، ويتبع البحث، فابحث أولًا إن أردت حصرها. وبعد التنفيذ تظهر شاشة تعرض عدد الكلمات التي اخترتها وأيها، وتسألك قبل حذفها.\n- §b«تطبيق المطابقة على الكل»§7: يشغل المطابقة الجزئية أو يوقفها لكل الكلمات مرة واحدة.\n- §b«تفريغ الكل»§7: يحذف القائمة كلها، ولا يمكن التراجع عنه.\n\n§6§lكيف يعمل الفلتر:\n§7ينظف الرسالة من التشكيل والتطويل والرموز والمسافات الزائدة، ثم يقارنها بالكلمات المحجوبة. ويكتشف الكلمة أيضًا إذا كُتبت بحروف متفرقة مثل §bك ل ب§7. وعند الاكتشاف تُحذف الرسالة قبل أن يراها أحد، ويُسجَّل الحجب، ويُنَبَّه صاحبها.\n\n§6§lرسالة فيها عدة كلمات محجوبة:\n§7ينظر الفلتر في كل كلماتها المحجوبة ويحكم بأقل رقم فيها، وعند التساوي تُحسب الكلمة الأولى في الرسالة. وتضيف الرسالة تحذيرًا §aواحدًا§7 مهما كان عدد كلماتها، والكلمة التي رقمها صفر تكتم فورًا."];
 S.h4 = ["§7Everyone muted at this moment, with the time left beside each name, or the word permanent.\n\n§6§lMuting a new player:\n§7Press the add button at the bottom, type a name or pick an online player, then choose a duration from the list.\n\n§6§lSetting a mute duration:\n§7From the player's screen press §bSet duration§7. A list of ready durations appears, from ten minutes to thirty days, along with permanent mute and custom duration. Custom duration opens a form for the length and the reason; write the length as a number followed by a unit: §bm§7 for minutes, §bh§7 for hours, §bd§7 for days, such as 30m, 2h or 7d.\n\n§6§lThe muted player's screen:\n§7- §bSet duration§7 opens a form with a duration field, a permanent switch and a reason field; the reason appears in the player log.\n- §bPermanent mute§7 keeps the player muted until you lift it.\n- §bRemove mute§7 lifts it at once and logs the action.\n\n§6§lUnmuting several players at once:\n§7The §bSelect§7 button opens a form with a switch beside every name. Tick them and press §bSubmit§7: a screen shows how many you chose and who they are, and asks before the mute is lifted.\n\n§6§lSearch:\n§7The §bSearch§7 button filters the muted list by name while you type, and §bClear search§7 restores it.\n\n§6§lNotes:\n§7- The longest temporary mute is §athirty days§7.\n- A mute survives the player leaving and rejoining.\n- The owner cannot be muted, and a moderator cannot mute another moderator.", "§7تعرض هذه الشاشة كل من هو مكتوم حاليًا، وبجانب كل اسم الوقت المتبقي أو كلمة «دائم».\n\n§6§lكتم لاعب جديد:\n§7اضغط زر الإضافة في أسفل القائمة، ثم اكتب اسم اللاعب أو اختره من المتصلين، ثم اختر المدة من القائمة.\n\n§6§lتحديد مدة الكتم:\n§7من شاشة اللاعب اضغط §b«تحديد المدة»§7، فتظهر قائمة مدد جاهزة من عشر دقائق إلى ثلاثين يومًا، ومعها «كتم دائم» و«مدة مخصصة». وتفتح المدة المخصصة نموذجًا تكتب فيه المدة والسبب، وتُكتب المدة برقم متبوع بوحدة: §bm§7 للدقائق، و§bh§7 للساعات، و§bd§7 للأيام، مثل 30m أو 2h أو 7d.\n\n§6§lشاشة اللاعب المكتوم:\n§7- §b«تحديد المدة»§7: تفتح نموذجًا فيه خانة للمدة، ومفتاح للكتم الدائم، وخانة للسبب، ويظهر السبب في سجل اللاعب.\n- §b«كتم دائم»§7: يجعله مكتومًا بلا نهاية حتى تفكّه.\n- §b«فك الكتم»§7: يرفع الكتم فورًا ويُسجَّل الإجراء.\n\n§6§lفك الكتم عن عدة لاعبين:\n§7يفتح زر §b«تحديد»§7 نموذجًا فيه مفتاح بجانب كل اسم. حدد من تريد ثم اضغط §b«تنفيذ»§7، فتظهر شاشة تعرض عدد من اخترتهم وأسماءهم، وتسألك قبل فك الكتم.\n\n§6§lالبحث:\n§7يفلتر زر §b«بحث»§7 قائمة المكتومين بالاسم أثناء الكتابة، ويعيدها زر §b«مسح البحث»§7 كما كانت.\n\n§6§lملاحظات:\n§7- أقصى مدة للكتم المؤقت §aثلاثون يومًا§7.\n- يبقى الكتم محفوظًا حتى لو خرج اللاعب من العالم وعاد.\n- لا يمكن كتم المالك، ولا يستطيع المشرف كتم مشرف آخر."];
 S.h5 = ["§7Everyone who has ever joined, online or offline.\n\n§6§lWhat each row shows:\n§7- State: clean, warned or muted.\n- Warnings against the limit.\n- Time left when muted.\n- Whether the player is on the white list.\n- Who muted them, when, and why.\n\n§6§lThe player screen:\n§7Tap a name to open it: mute, unmute, clear warnings, and the player log.\n\n§6§lSelect:\n§7The button at the bottom opens a form with a switch beside every name. Tick the players whose data you want wiped and press §bSubmit§7: a screen shows how many you chose and who they are, and asks before the wipe. The wipe removes warnings, mutes, history, permissions and the white-list entry, and cannot be undone. The owner is never touched.\n\n§6§lSearch:\n§7The search button filters the list by name while you type.\n\n§6§lDeleting old players:\n§7The button at the bottom removes the records of players not seen for the period set in Settings, and who have no warnings, no mute, no history and no role. It tells you how many will go before deleting.\n\n§6§lNote:\n§7A change made to an offline player is saved and applies the moment that player joins.", "§7تعرض هذه الشاشة كل من دخل العالم يومًا، سواء كان متصلًا الآن أو غير متصل.\n\n§6§lما يظهر لكل لاعب:\n§7- الحالة: نظيف، أو محذَّر، أو مكتوم.\n- عدد التحذيرات مقابل الحد الأقصى.\n- الوقت المتبقي إن كان مكتومًا.\n- إن كان في القائمة البيضاء.\n- من كتمه ومتى، والسبب إن وُجد.\n\n§6§lشاشة اللاعب:\n§7اضغط على الاسم لتفتح شاشته، وفيها أزرار الكتم وفك الكتم وتصفير التحذيرات وسجل اللاعب.\n\n§6§lالتحديد:\n§7يفتح الزر في أسفل القائمة نموذجًا فيه مفتاح بجانب كل اسم. حدد اللاعبين الذين تريد مسح بياناتهم ثم اضغط §b«تنفيذ»§7، فتظهر شاشة تعرض عدد من اخترتهم وأسماءهم، وتسألك قبل المسح. ويشمل المسح التحذيرات والكتم والسجل والصلاحيات والوجود في القائمة البيضاء، ولا يمكن التراجع عنه. ولا يُمسّ المالك أبدًا.\n\n§6§lالبحث:\n§7يفلتر زر البحث القائمة بالاسم أثناء الكتابة.\n\n§6§lمسح اللاعبين القدامى:\n§7يحذف الزر في أسفل القائمة بيانات اللاعبين الذين لم يُروا منذ المدة المحددة في الإعدادات، ولا تحذيرات لهم ولا كتم ولا سجل ولا رتبة. ويعرض عددهم قبل الحذف.\n\n§6§lملاحظة:\n§7يُحفظ التعديل على اللاعب غير المتصل، ويُطبَّق أول ما يدخل."];
 S.h6 = ["§7Anyone on the white list is never filtered, whatever they write.\n\n§6§lAdding:\n§7Press the add button and type the name.\n\n§6§lRemoving:\n§7Tap the name and choose §bRemove from white list§7.\n\n§6§lRemoving several at once:\n§7The §bSelect§7 button opens a form with a switch beside every name. Tick them and press §bSubmit§7: a screen shows how many you chose and who they are, and asks before they leave the list.\n\n§6§lSearch:\n§7The §bSearch§7 button filters the list by name while you type, and §bClear search§7 restores it.\n\n§6§lNotes:\n§7- Useful for moderators and guests you trust.\n- Muting a white-listed player removes them from the list automatically, because a mute outranks the exemption.\n- Names stay on the list even before that player has joined.", "§7من في القائمة البيضاء لا يُحجب كلامه مهما كتب، حتى لو احتوى كلمة محجوبة.\n\n§6§lالإضافة:\n§7اضغط زر الإضافة ثم اكتب الاسم.\n\n§6§lالإزالة:\n§7اضغط على الاسم لتفتح شاشته ثم اختر §b«الإزالة من القائمة البيضاء»§7.\n\n§6§lإزالة أكثر من واحد مرة واحدة:\n§7يفتح زر §b«تحديد»§7 نموذجًا فيه مفتاح بجانب كل اسم. حدد من تريد ثم اضغط §b«تنفيذ»§7، فتظهر شاشة تعرض عدد من اخترتهم وأسماءهم، وتسألك قبل إخراجهم من القائمة.\n\n§6§lالبحث:\n§7يفلتر زر §b«بحث»§7 القائمة بالاسم أثناء الكتابة، ويعيدها زر §b«مسح البحث»§7 كما كانت.\n\n§6§lملاحظات:\n§7- القائمة مفيدة للمشرفين والضيوف الذين تثق بهم.\n- إذا كتمت لاعبًا موجودًا في القائمة البيضاء أُزيل منها تلقائيًا، لأن الكتم أقوى من الاستثناء.\n- تحتفظ القائمة بالأسماء حتى لو لم يكن اللاعب قد دخل بعد."];
-S.h7 = ["§7Everything the add-on does is controlled from this screen.\n\n§6§lLanguage:§7 switch between Arabic and English, saved per player.\n§6§lSounds:§7 on or off, saved per player.\n§6§lFilter:§7 turns blocking on or off for the whole world.\n§6§lWarnings before mute:§7 how many warnings a player receives before an automatic mute. The choices are §a1, 2, 3, 4, 5 and 10§7.\n§6§lWarning text:§7 the message the player receives on every block; §b{n}§7 is the warning number and §b{limit}§7 is the maximum.\n§6§lMute text:§7 the message the player receives when muted; §b{m}§7 is the duration.\n§6§lWarning reset:§7 how long warnings last before they reset. A day, a week, a month, a custom period, or never.\n§6§lMute duration:§7 the length applied automatically once the warnings run out.\n§6§lAuto-delete inactive players:§7 how long a player record is kept after the last visit. A week, two weeks, a month, two months, three, six, or never.\n§6§lExempt owner and moderators:§7 when on, their messages are never filtered and they are never muted.\n§6§lColours:§7 choose the colour of each kind of text in the panel, with a reset button.\n§6§lBulk add words:§7 adds several words at once.\n§6§lNotifications:§7 when on, you receive a message every time the filter blocks something; saved per moderator.\n\n§6§lNote:§7 a row appears only for someone who holds its permission.", "§7من هذه الشاشة تتحكم في عمل الإضافة بالكامل.\n\n§6§lاللغة:§7 تبديل بين العربية والإنجليزية، ويُحفظ لكل لاعب على حدة.\n§6§lالأصوات:§7 تشغيل أو إيقاف أصوات اللوحة، ويُحفظ لكل لاعب.\n§6§lالفلتر:§7 تشغيل الحجب أو إيقافه في العالم كله.\n§6§lالتحذيرات قبل الكتم:§7 العدد الذي إذا بلغه اللاعب كُتم تلقائيًا، والخيارات §a١ و٢ و٣ و٤ و٥ و١٠§7.\n§6§lنص التحذير:§7 الرسالة التي تصله عند كل حجب، وفيها §b{n}§7 رقم التحذير و§b{limit}§7 الحد الأقصى.\n§6§lنص الكتم:§7 الرسالة التي تصله عند الكتم، وفيها §b{m}§7 مدة الكتم.\n§6§lتصفير التحذيرات:§7 بعد كم من الوقت تُصفَّر تحذيرات اللاعبين، والخيارات يوم أو أسبوع أو شهر أو مدة مخصصة أو أبدًا.\n§6§lمدة الكتم:§7 المدة التي تُطبَّق تلقائيًا بعد نفاد التحذيرات.\n§6§lحذف اللاعبين غير النشطين:§7 مدة بقاء بيانات اللاعب بعد آخر زيارة، والخيارات أسبوع أو أسبوعان أو شهر أو شهران أو ثلاثة أو ستة أو أبدًا.\n§6§lاستثناء المالك والمشرفين:§7 عند تشغيله لا تُفلتر رسائلهم ولا يُكتمون.\n§6§lالألوان:§7 اختيار لون كل نوع من النصوص في اللوحة، مع زر لإعادة الضبط.\n§6§lإضافة كلمات بالجملة:§7 تضيف عدة كلمات في وقت واحد.\n§6§lالإشعارات:§7 عند تشغيلها تصلك رسالة كلما حجب الفلتر شيئًا، وتُحفظ لكل مشرف على حدة.\n\n§6§lملاحظة:§7 لا يظهر الصف إلا لمن يملك صلاحيته."];
+S.h7 = ["§7Everything the add-on does is controlled from this screen.\n\n§6§lLanguage:§7 switch between Arabic and English, saved per player.\n§6§lSounds:§7 on or off, saved per player.\n§6§lFilter:§7 turns blocking on or off for the whole world.\n§6§lWarnings before mute:§7 how many warnings a player receives before an automatic mute, for every word left on Default. The choices are §a1, 2, 3, 4, 5 and 10§7.\n§6§lWarning text:§7 the message the player receives on every block; §b{n}§7 is the warning number and §b{limit}§7 is the maximum.\n§6§lMute text:§7 the message the player receives when muted; §b{m}§7 is the duration.\n§6§lWarning reset:§7 how long warnings last before they reset. A day, a week, a month, a custom period, or never.\n§6§lMute duration:§7 the length applied automatically once the warnings run out.\n§6§lAuto-delete inactive players:§7 how long a player record is kept after the last visit. A week, two weeks, a month, two months, three, six, or never.\n§6§lExempt owner and moderators:§7 when on, their messages are never filtered and they are never muted.\n§6§lColours:§7 choose the colour of each kind of text in the panel, with a reset button.\n§6§lBulk add words:§7 adds several words at once.\n§6§lReset word warning counts:§7 puts every word back on the world setting, after showing how many words carry their own number; the warnings of the players are not touched. It needs the permission for changing the number of a word.\n§6§lNotifications:§7 when on, you receive a message every time the filter blocks something; saved per moderator. §bGrouped notifications§7, in Personal settings, send one message for a group of blocks instead of one for each.\n\n§6§lNote:§7 a row appears only for someone who holds its permission.", "§7من هذه الشاشة تتحكم في عمل الإضافة بالكامل.\n\n§6§lاللغة:§7 تبديل بين العربية والإنجليزية، ويُحفظ لكل لاعب على حدة.\n§6§lالأصوات:§7 تشغيل أو إيقاف أصوات اللوحة، ويُحفظ لكل لاعب.\n§6§lالفلتر:§7 تشغيل الحجب أو إيقافه في العالم كله.\n§6§lالتحذيرات قبل الكتم:§7 العدد الذي إذا بلغه اللاعب كُتم تلقائيًا، وهو الحد الذي تتبعه كل كلمة مضبوطة على «افتراضي»، والخيارات §a١ و٢ و٣ و٤ و٥ و١٠§7.\n§6§lنص التحذير:§7 الرسالة التي تصله عند كل حجب، وفيها §b{n}§7 رقم التحذير و§b{limit}§7 الحد الأقصى.\n§6§lنص الكتم:§7 الرسالة التي تصله عند الكتم، وفيها §b{m}§7 مدة الكتم.\n§6§lتصفير التحذيرات:§7 بعد كم من الوقت تُصفَّر تحذيرات اللاعبين، والخيارات يوم أو أسبوع أو شهر أو مدة مخصصة أو أبدًا.\n§6§lمدة الكتم:§7 المدة التي تُطبَّق تلقائيًا بعد نفاد التحذيرات.\n§6§lحذف اللاعبين غير النشطين:§7 مدة بقاء بيانات اللاعب بعد آخر زيارة، والخيارات أسبوع أو أسبوعان أو شهر أو شهران أو ثلاثة أو ستة أو أبدًا.\n§6§lاستثناء المالك والمشرفين:§7 عند تشغيله لا تُفلتر رسائلهم ولا يُكتمون.\n§6§lالألوان:§7 اختيار لون كل نوع من النصوص في اللوحة، مع زر لإعادة الضبط.\n§6§lإضافة كلمات بالجملة:§7 تضيف عدة كلمات في وقت واحد.\n§6§lإعادة الكلمات المخصصة إلى الافتراضي:§7 زر يعيد كل كلمة إلى إعداد المود بعد أن يعرض عدد الكلمات التي تحمل رقمًا خاصًا، ولا يمسّ تحذيرات اللاعبين. ويحتاج صلاحية تغيير رقم الكلمة.\n§6§lالإشعارات:§7 عند تشغيلها تصلك رسالة كلما حجب الفلتر شيئًا، وتُحفظ لكل مشرف على حدة. و§b«التنبيهات المجمّعة»§7 في الإعدادات الشخصية ترسل رسالة واحدة عن مجموعة من الحجبات بدل رسالة لكل حجب.\n\n§6§lملاحظة:§7 لا يظهر الصف إلا لمن يملك صلاحيته."];
 S.h8 = ["§7Each moderator has a separate set of permissions chosen by the owner.\n\n§6§lChat permissions:\n§7mute, unmute, add word, remove word, clear list, clear warnings, white list.\n\n§6§lSettings permissions:\n§7filter, warnings before mute, mute duration, exempt owner and moderators, warning text, mute text.\n\n§6§lHow to edit:\n§71. Open the Admin List.\n2. Tap the moderator's name.\n3. Choose §bEdit permissions§7.\n4. Turn each permission on or off, then press §bSave§7.\n\n§6§lNotes:\n§7- The owner always holds every permission and cannot be restricted.\n- The permission is checked on every action, so turning one off applies immediately.\n- A moderator sees only the rows whose permission they hold.", "§7لكل مشرف مجموعة صلاحيات منفصلة يحددها المالك.\n\n§6§lصلاحيات الدردشة:\n§7الكتم، وفك الكتم، وإضافة كلمة، وحذف كلمة، وتفريغ القائمة، وتصفير التحذيرات، والقائمة البيضاء.\n\n§6§lصلاحيات الإعدادات:\n§7الفلتر، والتحذيرات قبل الكتم، ومدة الكتم، واستثناء المالك والمشرفين، ونص التحذير، ونص الكتم.\n\n§6§lطريقة التعديل:\n§7١. افتح قائمة المشرفين.\n٢. اضغط على اسم المشرف.\n٣. اختر §b«تعديل الصلاحيات»§7.\n٤. فعّل أو أطفئ ما تريد ثم اضغط §b«حفظ»§7.\n\n§6§lملاحظات:\n§7- المالك يملك كل الصلاحيات دائمًا ولا يمكن تقييده.\n- تُفحص الصلاحية عند كل إجراء، فإن أُطفئت أثناء العمل سرَى الإيقاف فورًا.\n- لا يرى المشرف في اللوحة إلا الصفوف التي يملك صلاحيتها."];
 S.h9 = ["§7Every administrative action is recorded here, up to the last §ahundred§7.\n\n§6§lWhat is logged:\n§7- Adding, removing or clearing words.\n- Muting and unmuting a player, and changing a mute duration.\n- Clearing warnings, and changing the warning count or the automatic mute duration.\n- Editing permissions, and adding or removing moderators.\n- Changing settings, and wiping a player's data.\n\n§6§lWords log button:\n§7Opens a separate screen with the last §athirty§7 blocked messages, each with its time, the player who wrote it, and the word that was caught.\n\n§6§lBrowsing:\n§7§aTwenty§7 entries per page, with previous and next buttons.\n\n§6§lResetting:\n§7A dedicated button clears the whole log, and it cannot be undone. Only the owner can reset it; moderators can read it.", "§7يُسجَّل هنا كل إجراء إداري داخل الإضافة، ويُحفظ آخر §aمئة§7 إجراء.\n\n§6§lما يُسجَّل:\n§7- إضافة كلمة أو حذفها أو تفريغ القائمة.\n- كتم لاعب أو فك الكتم عنه، وتغيير مدة الكتم.\n- تصفير التحذيرات، وتغيير عددها أو مدة الكتم التلقائي.\n- تعديل الصلاحيات، وإضافة المشرفين وإزالتهم.\n- تغيير الإعدادات، ومسح بيانات لاعب.\n\n§6§lزر سجل الكلمات:\n§7يفتح شاشة مستقلة تعرض آخر §aثلاثين§7 رسالة محجوبة، ومع كل واحدة وقتها، ومن كتبها، والكلمة التي اكتُشفت فيها.\n\n§6§lالتنقل:\n§7§aعشرون§7 إجراءً في الصفحة، مع زرَّي السابق والتالي.\n\n§6§lالتفريغ:\n§7زر مخصص يمسح السجل كله، ولا يمكن التراجع عنه. والمالك وحده يستطيع ذلك، أما المشرفون فيقرؤونه فقط."];
 S.h10 = ["§7Every command works from ordinary chat and obeys the same permissions as the panel.\n\n§b!cf§7\nShows the list of commands.\n\n§b!cf panel§7\nOpens the panel. Owner and moderators only.\n\n§b!cf add <word>§7\nAdds a blocked word. If the word is very short or very common, the panel asks for confirmation first. Requires the add permission.\n\n§b!cf remove <word>§7\nRemoves a word from the list. Requires the remove permission.\n\n§b!cf list§7\nShows how many words there are, then the list.\n\n§b!cf clear§7\nDeletes the whole word list and cannot be undone. Requires the clear permission.\n\n§b!cf mute <name>§7\nMutes an online player for the default duration set in Settings. Requires the mute permission.\n\n§b!cf unmute <name>§7\nUnmutes a player; without a name it unmutes you. Requires the unmute permission.\n\n§b!cf status§7\nShows your own state: muted and how long is left, or your warning count.\n\n§b!cf export§7\nPrints every blocked word on one line, separated by commas, so you can copy it.\n\n§b!cf import <words>§7\nAdds words separated by commas or new lines, skips the ones already there, and reports how many were added and how many are short or common.\n\n§6§lNotes:§7 write names exactly as they appear in the game. A single chat message holds a limited number of characters, so import large lists in several batches.", "§7تعمل كل الأوامر من الدردشة العادية، وتخضع للصلاحيات نفسها التي تخضع لها اللوحة.\n\n§b!cf§7\nيعرض قائمة الأوامر.\n\n§b!cf panel§7\nيفتح اللوحة. للمالك والمشرفين فقط.\n\n§b!cf add <كلمة>§7\nيضيف كلمة إلى قائمة الحجب. وإن كانت الكلمة قصيرة جدًا أو شائعة طلبت اللوحة تأكيدك أولًا. يحتاج صلاحية الإضافة.\n\n§b!cf remove <كلمة>§7\nيحذف كلمة من القائمة. يحتاج صلاحية الحذف.\n\n§b!cf list§7\nيعرض عدد الكلمات ثم القائمة.\n\n§b!cf clear§7\nيحذف قائمة الكلمات بالكامل، ولا يمكن التراجع عنه. يحتاج صلاحية تفريغ القائمة.\n\n§b!cf mute <اسم>§7\nيكتم لاعبًا متصلًا بالمدة الافتراضية المحددة في الإعدادات. يحتاج صلاحية الكتم.\n\n§b!cf unmute <اسم>§7\nيفك الكتم عن لاعب، وإن كتبت الأمر دون اسم فكّه عنك. يحتاج صلاحية فك الكتم.\n\n§b!cf status§7\nيعرض حالتك: مكتومًا وكم بقي، أو عدد تحذيراتك.\n\n§b!cf export§7\nيطبع كل الكلمات المحجوبة في سطر واحد مفصولة بفواصل، لتتمكن من نسخها.\n\n§b!cf import <كلمات>§7\nيضيف كلمات مفصولة بفواصل أو بأسطر جديدة، ويتجاوز الموجود منها، ويخبرك كم أُضيف وكم منها قصير أو شائع.\n\n§6§lملاحظات:§7 تُكتب الأسماء كما هي في اللعبة. والرسالة الواحدة في الدردشة تحمل عددًا محدودًا من الحروف، فاستورد القوائم الكبيرة على دفعات."];
@@ -963,12 +981,12 @@ function clean(text) {
   /* A separator between two parts of a word is a space, not nothing:
      "bad-word" must not turn into "badword". */
   s = s.replace(/[_\-.\*~+=/\\|:;,!?"'\u2013\u2014\u00b7\u2022]+/g, " ");
-  s = s.replace(/[^\u0621-\u064Aa-z0-9\s]/g, "");
   /* letters from other alphabets that look like ours */
   s = s.replace(/\u0430/g, "a").replace(/\u0435/g, "e").replace(/\u043e/g, "o")
        .replace(/\u0440/g, "p").replace(/\u0441/g, "c").replace(/\u0443/g, "y")
        .replace(/\u0445/g, "x").replace(/\u0456/g, "i").replace(/\u0455/g, "s")
        .replace(/\u0501/g, "d").replace(/\u04bb/g, "h").replace(/\u0458/g, "j");
+  s = s.replace(/[^\u0621-\u064Aa-z0-9\s]/g, "");
   /* three or more of the same letter is a stall, not a word */
   s = s.replace(/([a-z\u0621-\u064A])\1{2,}/g, "$1");
   s = s.replace(/\s+/g, " ").trim();
@@ -1041,18 +1059,25 @@ function hitIndex() {
   return HIT_INDEX;
 }
 
-function findHit(cleaned) {
+/* Every distinct blocked word in the message, in the order they appear. The
+   filter acts on the one with the lowest number, so it needs them all, not
+   just the first. The matching rules are the same ones a single hit used. */
+function findAll(cleaned) {
   const idx = hitIndex();
-  if (!idx.count) return null;
-  const toks = String(cleaned).split(" ");
-  for (let i = 0; i < toks.length; i++) {
-    const w = idx.byToken[toks[i]];
-    if (w) return w;
-  }
+  const out = [];
   const seen = {};
+  const add = function (w) {
+    if (!w || !w.n || seen[w.n]) return;
+    seen[w.n] = true;
+    out.push(w);
+  };
+  if (!idx.count) return out;
+  const toks = String(cleaned).split(" ");
+  for (let i = 0; i < toks.length; i++) add(idx.byToken[toks[i]]);
+  const have = {};
   let squashed = "";
   for (let i = 0; i < toks.length; i++) {
-    seen[toks[i]] = true;
+    have[toks[i]] = true;
     if (toks[i].length === 1) squashed += toks[i];
   }
   /* "ك ل ب": only worth a scan when the line really has lone letters */
@@ -1063,22 +1088,24 @@ function findHit(cleaned) {
       if (!w || !w.n) continue;
       const parts = String(w.n).split(" ");
       for (let k = 0; k < parts.length; k++) {
-        if (parts[k] && squashed.indexOf(parts[k]) >= 0) return w;
+        if (parts[k] && squashed.indexOf(parts[k]) >= 0) { add(w); break; }
       }
     }
   }
-  if (!idx.loose.length) return null;
   for (let i = 0; i < idx.loose.length; i++) {
     const it = idx.loose[i];
     for (let j = 0; j < it.parts.length; j++) {
       const part = it.parts[j];
       if (!part) continue;
-      if (it.partial) { if (cleaned.indexOf(part) >= 0) return it.w; continue; }
-      if (seen[part]) return it.w;
+      if (it.partial) { if (cleaned.indexOf(part) >= 0) { add(it.w); break; } continue; }
+      if (have[part]) { add(it.w); break; }
     }
   }
-  return null;
+  return out;
 }
+
+/* The preview screen keeps the original single-match lookup, so it behaves
+   exactly as it did before the filter started acting on every match. */
 
 /* ============ duration ============ */
 
@@ -1161,10 +1188,12 @@ function applyMute(targetName, minutes, by, reason, word, opts) {
     const set = settings();
     const tpl = langOf(p) === 1 ? set.muteAr : set.muteEn;
     const label = mu === -1 ? T(p, "permanent") : durText(mu - Date.now());
-    let text = fmt(tpl, { m: label, word: String(word || "") });
+    /* hideWord: the mute must not tell the player which word it was. */
+    const hide = !!(opts && opts.hideWord);
+    let text = fmt(tpl, { m: label, word: hide ? "" : String(word || "") });
     /* A custom mute text can place {word} itself. When it does not, and the
        mute came from the filter, the word still goes on its own line. */
-    if (word && text.indexOf("{word}") < 0 && String(tpl).indexOf("{word}") < 0) {
+    if (!hide && word && text.indexOf("{word}") < 0 && String(tpl).indexOf("{word}") < 0) {
       text = text + "\n" + "\u00a7c" + fmt(T(p, "muteWordLine"), { w: String(word) });
     }
     try { p.sendMessage(text); } catch (e) {}
@@ -1385,17 +1414,69 @@ function pushBlockLog(name, word) {
   jsets(K_BLOCKLOG, a);
 }
 
-function recordHit(norm) {
-  const list = getWords();
-  for (const w of list) {
-    if (w.n === norm) {
-      w.h = (w.h || 0) + 1;
-      w.l = Date.now();
-      saveWords(list);
-      return w;
-    }
+/* ---- the number on a word ----
+   One shared warning count per player. A word's number is the total that
+   player's warnings must reach for this word to mute them; a word with no
+   number follows the world setting. Zero is a real number, not "unset":
+   it mutes on the first hit and says nothing about which word did it. */
+const WORD_WARN_MAX = 50;
+
+/* null when the word follows the world setting, else 0..WORD_WARN_MAX */
+function wordWarnSet(w) {
+  if (!w) return null;
+  const v = w.w;
+  if (typeof v !== "number" || !isFinite(v)) return null;
+  const n = Math.floor(v);
+  if (n < 0) return 0;
+  return Math.min(WORD_WARN_MAX, n);
+}
+
+/* A word with no number follows the world setting, computed exactly the way
+   3.4.1 computed it, including what happens when that setting is not a
+   number. */
+function wordThreshold(w, set) {
+  const own = wordWarnSet(w);
+  if (own === null) return Math.max(1, set.warnLimit);
+  return own;
+}
+
+/* The word that decides the outcome: the lowest number in the message, and on
+   a tie the one that came first. */
+function pickWord(matches, set) {
+  /* The lowest number among the matches decides, and a tie goes to the first
+     one in the message. A value that is not a number, which only a corrupt
+     world setting can produce, never decides a message that also holds a word
+     with a real number: the lowest real number wins, and zero included. When
+     no match carries a real number the first match decides and its value is
+     used as it stands, which is what the add-on did before words had numbers. */
+  if (!matches.length) return { word: null, threshold: 0 };
+  let pick = null;
+  let best = Infinity;
+  for (const w of matches) {
+    const t = wordThreshold(w, set);
+    if (!isFinite(t)) continue;
+    if (t < best) { best = t; pick = w; }
   }
-  return null;
+  if (pick) return { word: pick, threshold: best };
+  const first = matches[0];
+  return { word: first, threshold: wordThreshold(first, set) };
+}
+
+/* Credits every word the message tripped, in a single write. */
+function recordHits(matches) {
+  const list = getWords();
+  const want = {};
+  for (const m of matches) if (m && m.n) want[m.n] = true;
+  const now = Date.now();
+  let n = 0;
+  for (const w of list) {
+    if (!w || !want[w.n]) continue;
+    w.h = (w.h || 0) + 1;
+    w.l = now;
+    n++;
+  }
+  if (n) saveWords(list);
+  return n;
 }
 
 function soundsOn(name) {
@@ -1649,6 +1730,11 @@ function openMain(player) {
 /* One entry per release, newest first. The "What's new" page is built from it,
    so a release only has to add its entry here. */
 const CHANGELOG = [
+  {
+    v: "3.5.0",
+    en: "- Every blocked word can carry its own warning count: §bMutes at: N§7, §bDefault (world setting)§7, or §bInstant mute§7. A word mutes the player once their warnings reach its number.\n- One message now counts once: the filter looks at every blocked word in it, acts on the lowest number among them, and a tie goes to the first word in the message.\n- Zero mutes on the first message, sends no warning line, and never tells the player which word it was; the word stays in the moderator log.\n- A new permission for changing the number of a word, and §bReset word warning counts§7 in Settings puts every word back on the world setting.\n- §bGrouped notifications§7 in Personal settings send one message for a group of blocks instead of one for each.\n- §bTest a message§7 now names the word the filter would act on.\n- Fixed: lookalike letters are now recognised in blocked words.",
+    ar: "- صار لكل كلمة محجوبة عدد تحذيرات خاص بها يظهر في خياراتها، ويكتم اللاعب عندما تبلغ تحذيراته ذلك العدد. ويمكن تركه على §b«افتراضي»§7 فيتبع إعداد المود، أو ضبطه على §b«كتم فوري»§7.\n- صارت الرسالة الواحدة تُحسب مرة واحدة: ينظر الفلتر في كل كلماتها المحجوبة، ويحكم بأقل رقم فيها، وعند التساوي تُحسب الكلمة الأولى في الرسالة.\n- الصفر يكتم من أول رسالة، ولا يُرسل تحذيرًا، ولا يبيّن للاعب الكلمة التي كُتم بسببها، وتبقى الكلمة في سجل المشرفين.\n- صلاحية جديدة لتغيير رقم الكلمة، وزر في الإعدادات يعيد كل كلمة مخصصة إلى الافتراضي.\n- §b«التنبيهات المجمّعة»§7 في الإعدادات الشخصية ترسل رسالة واحدة عن مجموعة من الحجبات بدل رسالة لكل حجب.\n- صارت شاشة تجربة الرسالة تعرض الكلمة التي سيطبّق عليها الفلتر الإجراء.\n- إصلاح التعرّف على الحروف المتشابهة في الكلمات المحجوبة."
+  },
   {
     v: "3.4.1",
     en: "- The Select button has its own icon now: two boxes with a tick and one empty box, instead of sharing the list icon with Apply matching.",
@@ -2212,6 +2298,14 @@ function openWordActions(player, key, page) {
     f.button(PLAIN + T(player, w.m === 1 ? "matchOn" : "matchOff"), w.m === 1 ? ICON.power : ICON.powerOff);
     acts.push("match");
   }
+  if (can(player, "wordwarn")) {
+    const own = wordWarnSet(w);
+    const lbl = own === null ? T(player, "wordWarnDefault")
+      : own === 0 ? T(player, "wordWarnInstant")
+      : fmt(T(player, "setWordWarn"), { v: cval("num", String(own)) });
+    f.button(PLAIN + lbl, ICON.bell);
+    acts.push("warn");
+  }
   if (can(player, "remove")) { f.button(col("danger", player) + T(player, "bRemoveWord"), ICON.trash); acts.push("remove"); }
   f.button(col("back", player) + T(player, "bBack"), ICON.back);
   acts.push("back");
@@ -2227,8 +2321,133 @@ function openWordActions(player, key, page) {
       openWordActions(player, key, page);
       return;
     }
+    if (a === "warn") {
+      if (!can(player, "wordwarn")) { playSnd(player, "fail"); say(player, T(player, "noPerm")); openWords(player, page); return; }
+      openWordWarn(player, key, page);
+      return;
+    }
     if (a === "remove") { openConfirmRemoveWord(player, key, page); return; }
     openWords(player, page);
+  });
+}
+
+/* One word can carry its own number of warnings: it then counts on its own
+   and stops feeding the world-wide counter, so a number above the world limit
+   still means something. "Default" puts the word back on the world setting. */
+function saveWordWarn(player, key, page, value) {
+  const cur = getWords();
+  const j = wordIndexByKey(key);
+  if (j < 0) { playSnd(player, "fail"); say(player, T(player, "wordNotFound")); openWords(player, page); return; }
+  if (value === null || value === undefined) {
+    delete cur[j].w;                     /* back to the world setting */
+  } else {
+    const n = Math.floor(Number(value));
+    if (!isFinite(n) || n < 0) { openWordWarn(player, key, page); return; }
+    cur[j].w = Math.min(WORD_WARN_MAX, n);
+  }
+  const ok = saveWords(cur);
+  if (!ok) { openWordWarn(player, key, page); return; }
+  addLog(player.name, "word warnings", cur[j].r + " " + (cur[j].w === undefined ? "default" : String(cur[j].w)));
+  playSnd(player, "ok");
+  say(player, T(player, "saved"));
+  openWordWarn(player, key, page);
+}
+
+/* ---- bulk reset of every word that carries its own number ---- */
+
+function wordWarnTargets() {
+  const out = [];
+  for (const w of getWords()) if (w && wordWarnSet(w) !== null) out.push(w.n);
+  return out;
+}
+
+function openWordWarnReset(player) {
+  CUR_PLAYER = player;
+  if (!can(player, "wordwarn")) { playSnd(player, "fail"); say(player, T(player, "noPerm")); openSettings(player); return; }
+  const targets = wordWarnTargets();
+  if (!targets.length) { playSnd(player, "fail"); say(player, T(player, "wwResetNone")); openSettings(player); return; }
+  const f = new ActionFormData();
+  f.title(T(player, "bWordWarnReset"));
+  f.body(GRAY + fmt(T(player, "wwResetBody"), { n: targets.length }));
+  f.button(col("danger", player) + T(player, "bYes"), ICON.confirm);
+  f.button(col("back", player) + T(player, "bNo"), ICON.cancel);
+  open(f, player).then(function (r) {
+    if (r.canceled) return;
+    if (!permit(player, "wordwarn")) return;
+    if (r.selection !== 0) { openSettings(player); return; }
+    /* The list is read again here. If it is not the one they were shown, no
+       word is touched and they get a fresh confirmation with the new count. */
+    const now = wordWarnTargets();
+    let same = now.length === targets.length;
+    if (same) for (let i = 0; i < now.length; i++) if (now[i] !== targets[i]) { same = false; break; }
+    if (!same) {
+      playSnd(player, "fail");
+      say(player, T(player, "wwResetMoved"));
+      openWordWarnReset(player);
+      return;
+    }
+    const words = getWords();
+    let n = 0;
+    for (const w of words) { if (w && wordWarnSet(w) !== null) { delete w.w; n++; } }
+    if (!n) { say(player, T(player, "wwResetNone")); openSettings(player); return; }
+    const ok = saveWords(words);
+    if (!ok) { openSettings(player); return; }
+    addLog(player.name, "word warnings reset", String(n));
+    playSnd(player, "ok");
+    say(player, fmt(T(player, "wwResetDone"), { n: n }));
+    openSettings(player);
+  });
+}
+
+function openWordWarn(player, key, page) {
+  CUR_PLAYER = player;
+  if (!can(player, "wordwarn")) { playSnd(player, "fail"); say(player, T(player, "noPerm")); openWords(player, page); return; }
+  const i = wordIndexByKey(key);
+  if (i < 0) { playSnd(player, "fail"); say(player, T(player, "wordNotFound")); openWords(player, page); return; }
+  const w = getWords()[i];
+  const own = wordWarnSet(w);
+  const opts = [0, 1, 2, 3, 4, 5, 10];
+  const f = new ActionFormData();
+  f.title(T(player, "setWordWarnTitle"));
+  f.body(GRAY + fmt(T(player, "wordWarnBody"), { w: WHITE + w.r }));
+  f.button((own === null ? col("on", player) : PLAIN) + T(player, "wordWarnDefault"), ICON.refresh);
+  for (const o of opts) f.button((own === o ? col("on", player) : PLAIN) + (o === 0 ? T(player, "wordWarnInstant") : String(o)), ICON.bell);
+  f.button(PLAIN + T(player, "rCustom"), ICON.pencil);
+  f.button(col("back", player) + T(player, "bBack"), ICON.back);
+  open(f, player).then(function (r) {
+    if (r.canceled) return;
+    if (!can(player, "wordwarn")) { playSnd(player, "fail"); say(player, T(player, "noPerm")); openWords(player, page); return; }
+    if (r.selection === 0) { saveWordWarn(player, key, page, null); return; }
+    if (r.selection >= 1 && r.selection <= opts.length) { saveWordWarn(player, key, page, opts[r.selection - 1]); return; }
+    if (r.selection === opts.length + 1) { openWordWarnCustom(player, key, page); return; }
+    openWordActions(player, key, page);
+  });
+}
+
+function openWordWarnCustom(player, key, page) {
+  CUR_PLAYER = player;
+  if (!can(player, "wordwarn")) { playSnd(player, "fail"); say(player, T(player, "noPerm")); openWords(player, page); return; }
+  const i = wordIndexByKey(key);
+  if (i < 0) { playSnd(player, "fail"); say(player, T(player, "wordNotFound")); openWords(player, page); return; }
+  const w = getWords()[i];
+  const own = wordWarnSet(w);
+  const f = new ModalFormData();
+  f.title(T(player, "rCustom"));
+  f.textField(WHITE + fmt(T(player, "wordWarnRange"), { max: WORD_WARN_MAX }), "", { defaultValue: own === null ? "" : String(own) });
+  f.submitButton(PLAIN + T(player, "bSubmit"));
+  open(f, player).then(function (r) {
+    if (r.canceled) { openWordWarn(player, key, page); return; }
+    if (!can(player, "wordwarn")) { playSnd(player, "fail"); say(player, T(player, "noPerm")); openWords(player, page); return; }
+    const vals = r.formValues || [];
+    const raw = String(vals[0] || "").trim();
+    const n = /^[0-9]{1,2}$/.test(raw) ? parseInt(raw, 10) : -1;
+    if (n < 0 || n > WORD_WARN_MAX) {
+      playSnd(player, "fail");
+      say(player, fmt(T(player, "wordWarnRange"), { max: WORD_WARN_MAX }));
+      openWordWarnCustom(player, key, page);
+      return;
+    }
+    saveWordWarn(player, key, page, n);
   });
 }
 
@@ -2357,7 +2576,10 @@ function openTestMessage(player) {
     const vals = r.formValues || [];
     const raw = String(vals[0] || "");
     const cleaned = clean(raw);
-    const hit = findHit(cleaned);
+    /* Same selection the live filter makes, so the screen names the word the
+       filter would act on. Nothing is credited, logged or counted here. */
+    const matches = findAll(cleaned);
+    const hit = matches.length ? pickWord(matches, settings()).word : null;
     const f2 = new ActionFormData();
     f2.title(T(player, "bTest"));
     f2.body(WHITE + raw + "\n\n" + (hit
@@ -3133,14 +3355,48 @@ function openPersonal(player) {
   f.button(PLAIN + fmt(T(player, "setSounds"), { v: rec.snd === false ? cval("off", T(player, "off")) : cval("on", T(player, "on")) }), rec.snd === false ? ICON.speakerOff : ICON.speaker);
   f.button(PLAIN + T(player, "setColors"), ICON.pencil);
   f.button(PLAIN + fmt(T(player, "setNotify"), { v: rec.notify ? cval("on", T(player, "on")) : cval("off", T(player, "off")) }), rec.notify ? ICON.bell : ICON.bellOff);
+  f.button(PLAIN + fmt(T(player, "setGroupNotify"), { v: rec.gnot ? cval("on", T(player, "on")) : cval("off", T(player, "off")) }), rec.gnot ? ICON.bell : ICON.bellOff);
   f.button(col("back", player) + T(player, "bBack"), ICON.back);
   open(f, player).then(function (r) {
     if (r.canceled) return;
     if (r.selection === 0) { wrec(player.name, { lang: rec.lang === "ar" ? "en" : "ar" }, player.id); openPersonal(player); return; }
     if (r.selection === 1) { wrec(player.name, { snd: rec.snd === false }, player.id); openPersonal(player); return; }
     if (r.selection === 2) { openColors(player); return; }
-    if (r.selection === 3) { wrec(player.name, { notify: !rec.notify }, player.id); openPersonal(player); return; }
+    if (r.selection === 3) {
+      /* Grouping with no notifications is a switch that does nothing, so
+         turning the notifications off turns the grouping off with them. */
+      const next = !rec.notify;
+      wrec(player.name, next ? { notify: true } : { notify: false, gnot: false }, player.id);
+      openPersonal(player);
+      return;
+    }
+    if (r.selection === 4) { openGroupNotify(player); return; }
     openSettings(player);
+  });
+}
+
+/* The grouped-notifications switch gets its own screen: the point of the
+   switch is not obvious from its name, so tapping it explains it first. */
+function openGroupNotify(player) {
+  CUR_PLAYER = player;
+  if (roleOf(player) === "none") return;
+  const rec = prec(player.name, player.id);
+  const f = new ActionFormData();
+  f.title(T(player, "setGroupNotifyTitle"));
+  f.body(GRAY + T(player, "dGroupNotify") + "\n\n" + GRAY + fmt(T(player, "setGroupNotify"), { v: rec.gnot ? cval("on", T(player, "on")) : cval("off", T(player, "off")) }));
+  f.button((rec.gnot ? col("on", player) : PLAIN) + T(player, rec.gnot ? "bGroupOff" : "bGroupOn"), rec.gnot ? ICON.bell : ICON.bellOff);
+  f.button(col("back", player) + T(player, "bBack"), ICON.back);
+  open(f, player).then(function (r) {
+    if (r.canceled) return;
+    if (r.selection === 0) {
+      const cur = prec(player.name, player.id);
+      /* Grouping needs the notifications it groups, so it turns them on. */
+      wrec(player.name, cur.gnot ? { gnot: false } : { gnot: true, notify: true }, player.id);
+      playSnd(player, "ok");
+      openGroupNotify(player);
+      return;
+    }
+    openPersonal(player);
   });
 }
 
@@ -3227,13 +3483,14 @@ function openSettings(player) {
     acts.push("exempt");
   }
   if (can(player, "add")) { f.button(col("add", player) + T(player, "setBulk"), ICON.text); acts.push("bulk"); }
+  if (can(player, "wordwarn")) { f.button(PLAIN + T(player, "bWordWarnReset"), ICON.refresh); acts.push("wwreset"); }
   f.button(col("back", player) + T(player, "bBack"), ICON.back);
   acts.push("back");
   open(f, player).then(function (r) {
     if (r.canceled) return;
     const a = acts[r.selection];
     if (a === "back" || !a) { openMain(player); return; }
-    const NEED = { filter: "sfilter", warn: "swarn", warntext: "swarntext", mutetext: "smutetext", reset: "swarn", dur: "sdur", exempt: "sexempt", bulk: "add" };
+    const NEED = { filter: "sfilter", warn: "swarn", warntext: "swarntext", mutetext: "smutetext", reset: "swarn", dur: "sdur", exempt: "sexempt", bulk: "add", wwreset: "wordwarn" };
     if (NEED[a] && !can(player, NEED[a])) { playSnd(player, "fail"); say(player, T(player, "noPerm")); openSettings(player); return; }
     if (a === "personal") { openPersonal(player); return; }
     if (a === "filter") { const s2 = settings(); s2.filter = !s2.filter; saveSettings(s2, player); addLog(player.name, "filter " + (s2.filter ? "on" : "off"), ""); openSettings(player); return; }
@@ -3244,6 +3501,7 @@ function openSettings(player) {
     if (a === "clean") { openPickClean(player); return; }
     if (a === "warntext") { openTextEdit(player, "warn"); return; }
     if (a === "mutetext") { openTextEdit(player, "mute"); return; }
+    if (a === "wwreset") { openWordWarnReset(player); return; }
     if (a === "bulk") { openBulk(player); return; }
   });
 }
@@ -3793,24 +4051,78 @@ function sweepMutes() {
 }
 
 system.runInterval(function () { quiet(sweepMutes); }, 40);
+system.runInterval(function () { quiet(flushGrouped); }, 20);
 
 /* ============ chat ============ */
+
+/* ---- grouped admin notifications ----
+   Per admin, the alerts of one burst become one line. The buffer lives in
+   memory only: a world reload loses at most the last few seconds of alerts,
+   and the block log still has every message. */
+const GN_WINDOW_MS = 5000;
+let GN_BUF = {};
 
 function notifyAdmins(target, word) {
   let all = [];
   try { all = world.getAllPlayers(); } catch (e) { return; }
+  const now = Date.now();
   for (const a of all) {
     if (roleOf(a) === "none") continue;
-    if (!prec(a.name, a.id).notify) continue;
-    say(a, fmt(T(a, "blocked"), { p: target.name, w: word }));
+    const rec = prec(a.name, a.id);
+    if (!rec.notify) continue;
+    if (!rec.gnot) { say(a, fmt(T(a, "blocked"), { p: target.name, w: word })); continue; }
+    const key = a.id || a.name;
+    let slot = GN_BUF[key];
+    if (!slot) { slot = { name: a.name, t: now, players: {}, word: word }; GN_BUF[key] = slot; }
+    slot.word = word;
+    const pn = String(target.name);
+    slot.players[pn] = (slot.players[pn] || 0) + 1;
   }
 }
 
-function escalate(player, word) {
+function flushGrouped() {
+  const now = Date.now();
+  for (const key in GN_BUF) {
+    const slot = GN_BUF[key];
+    if (!slot) { delete GN_BUF[key]; continue; }
+    if ((now - slot.t) < GN_WINDOW_MS) continue;
+    delete GN_BUF[key];
+    const a = findOnlineById(key) || findOnlineByName(slot.name);
+    if (!a) continue;
+    const rec = prec(a.name, a.id);
+    /* Switched off while the burst was still open: say nothing. */
+    if (!rec.notify || !rec.gnot) continue;
+    let total = 0;
+    const parts = [];
+    for (const pn in slot.players) {
+      total += slot.players[pn];
+      parts.push(pn + " " + slot.players[pn]);
+    }
+    if (!total) continue;
+    say(a, fmt(T(a, "gNotif"), { n: total, who: parts.join(", "), w: slot.word }));
+  }
+}
+
+function escalate(player, word, threshold) {
   CUR_PLAYER = player;
   const set = settings();
   const rec = liveRec(player.name, player.id);
-  const limit = Math.max(1, set.warnLimit);
+
+  const limit = threshold;
+  /* A word set to zero mutes on the first hit, and the player is never told
+     which word it was: no warning line, and the mute line leaves the word out
+     too. The moderator log still has it. */
+  if (limit === 0) {
+    const after = applyMute(player.name, 0, "system", "", word, { auto: true, hideWord: true });
+    if (!after || after.err) {
+      /* Nobody the add-on mutes. The message is still blocked and logged. */
+      return { muted: false, n: 0, limit: 0, silent: true };
+    }
+    wrec(player.name, { s: 0, lw: Date.now() }, player.id);
+    addLog("system", "auto mute", player.name);
+    const label0 = after.mu === -1 ? T(player, "permanent") : durText(after.mu - Date.now());
+    return { muted: true, label: label0, silent: true };
+  }
   const strikes = (rec.s || 0) + 1;
   if (strikes >= limit) {
     /* The mute is tried before the warnings are cleared. If the mute is
@@ -3993,24 +4305,25 @@ try {
       if (set.exempt && roleOf(player) !== "none") return;
 
       const cleaned = clean(message);
-      const hit = findHit(cleaned);
-      if (!hit) return;
+      const matches = findAll(cleaned);
+      if (!matches.length) return;
+      const picked = pickWord(matches, set);
 
       event.cancel = true;
       system.run(function () {
-        playSnd(player, "warn");
         bumpBlocked();
-        recordHit(hit.n);
-        pushBlockLog(player.name, hit.r);
-        const out = escalate(player, hit.r);
+        recordHits(matches);
+        pushBlockLog(player.name, picked.word.r);
+        const out = escalate(player, picked.word.r, picked.threshold);
         const cur = settings();
         if (out.muted) {
           /* applyMute already told the player */
-        } else {
+        } else if (!out.silent) {
+          playSnd(player, "warn");
           const tpl = langOf(player) === 1 ? cur.warnAr : cur.warnEn;
-          say(player, fmt(tpl, { n: out.n, limit: out.limit, word: hit.r, left: Math.max(0, out.limit - out.n) }));
+          say(player, fmt(tpl, { n: out.n, limit: out.limit, word: picked.word.r, left: Math.max(0, out.limit - out.n) }));
         }
-        notifyAdmins(player, hit.r);
+        notifyAdmins(player, picked.word.r);
       });
     });
     CHAT_OK = true;
